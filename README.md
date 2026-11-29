@@ -95,6 +95,24 @@ can remain, and an export failure can leave a mixture of old and new report
 files. Confirm successful completion and check the timestamp before using the
 outputs. Track the source extraction date separately when loading real data.
 
+To check the monthly sales export against the same validated input, run:
+
+```bash
+python src/commerce_pulse/reconcile.py --input data/sample --report artifacts/monthly_sales.csv
+```
+
+Replace the paths if you used your own data or output folder. The checker
+reads `orders.csv` and `order_items.csv` directly, counts delivered orders by
+purchase month, and sums quantity × unit price in cents. It reads no SQLite
+tables and writes no files. The bundled sample should match across two months:
+four delivered orders and 295.00 in merchandise value.
+
+Exit code `0` means every month's count and value matched. Code `1` lists
+differences by month, including missing or unexpected months; `2` means a
+file could not be read or parsed (for example, a duplicate report month).
+This checks the normalized CSVs against the export; any upstream source
+mapping still needs its own checks.
+
 ## Troubleshooting imports
 
 | Error or symptom | What to check |
