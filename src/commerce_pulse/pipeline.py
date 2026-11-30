@@ -138,6 +138,33 @@ def export_reports(database, output):
         connection.close()
 
 
+def _publish_run(source, output):
+    """Finish generating all artifacts before replacing any published files."""
+    output.mkdir(parents=True, exist_ok=True)
+    reports = REPORTS + ['order_summary']
+    with tempfile.TemporaryDirectory(dir=output, prefix='.commerce-pulse-') as scratch:
+        staging = Path(scratch)
+        database = staging / 'commerce.sqlite'
+        counts = build_database(source, database)
+        export_reports(database, staging)
+        manifest = {
+            'generated_at_utc': datetime.now(timezone.utc).isoformat(),
+            'source': str(source.resolve()),
+            'synthetic_sample': source.resolve() == (ROOT / 'data/sample').resolve(),
+            'loaded_rows': counts,
+            'reports': reports,
+        }
+        marker = staging / 'run_manifest.json'
+        marker.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+
+        # Individual replacements are atomic; the manifest marks the complete set.
+        # An interruption during publication must not leave the old success marker.
+        (output / marker.name).unlink(missing_ok=True)
+        for artifact in [database, *(staging / f'{name}.csv' for name in reports), marker]:
+            artifact.replace(output / artifact.name)
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -169,15 +196,7 @@ def main():
     # Avoid overwriting user input by accidentally exporting into the source folder.
     if args.input.resolve() == args.output.resolve():
         parser.error('--output must differ from --input')
-    database = args.output / 'commerce.sqlite'
-    counts = build_database(args.input, database)
-    export_reports(database, args.output)
-    # Report generation time, not the source dataset's extraction time.
-    manifest = {'generated_at_utc': datetime.now(timezone.utc).isoformat(),
-                'source': str(args.input.resolve()),
-                'synthetic_sample': args.input.resolve() == (ROOT / 'data/sample').resolve(),
-                'loaded_rows': counts, 'reports': REPORTS + ['order_summary']}
-    (args.output / 'run_manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    counts = _publish_run(args.input, args.output)
     print(f'Validated {sum(counts.values())} rows. Reports: {args.output.resolve()}')
 
 

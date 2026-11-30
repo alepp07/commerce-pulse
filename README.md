@@ -67,9 +67,9 @@ currency per dataset. Use integer cents rather than floating-point prices.
 The loader validates and inserts one CSV row at a time, so a whole input file
 doesn't need to fit in memory. An invalid row stops the import.
 Each successful run rebuilds the database; it does not append duplicate records.
-Failed validation preserves the existing database. Run one pipeline process at
-a time; the report files are generated after database validation and are not
-published as an atomic bundle.
+The pipeline prepares the database, CSVs, and manifest in a temporary folder
+before replacing any files from the previous run. If validation or a report
+query fails, the previous run stays intact. Allow disk space for both runs.
 
 ## Check a report run
 
@@ -90,10 +90,13 @@ Use your chosen output folder if you passed a different `--output` path.
 | `reports` | Names of the generated CSV reports, without file extensions. |
 | `synthetic_sample` | Whether the input path matches the bundled sample folder. A copied sample can produce `false`; this flag does not verify real-world provenance. |
 
-The manifest is written after report export. If a run fails, an older manifest
-can remain, and an export failure can leave a mixture of old and new report
-files. Confirm successful completion and check the timestamp before using the
-outputs. Track the source extraction date separately when loading real data.
+Run one pipeline process at a time. During publication it removes the old
+manifest, replaces the database and CSVs one file at a time, and publishes the
+new manifest last. If a file is locked or the process stops during this step,
+the folder can contain files from different runs. If the manifest is missing,
+rerun the pipeline before refreshing your dashboard. After a generation error,
+an existing manifest still describes the previous successful run. Track the
+source extraction date separately when loading real data.
 
 To check the monthly sales export against the same validated input, run:
 

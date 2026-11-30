@@ -377,6 +377,48 @@ class PipelineTests(unittest.TestCase):
             original,
         )
 
+    def run_cli(self, output, *, project=ROOT, check=True):
+        return subprocess.run(
+            [sys.executable, str(project / 'src/commerce_pulse/pipeline.py'),
+             '--input', str(self.source), '--output', str(output)],
+            capture_output=True, text=True, check=check,
+        )
+
+    def test_query_failure_preserves_the_entire_previous_run(self):
+        output = self.root / 'reports'
+        self.run_cli(output)
+        before = {p.name: p.read_bytes() for p in output.iterdir()}
+        with (self.source / 'order_items.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerow(('O001', 3, 'P001', 1, 7777))
+
+        # The monthly sales query succeeds with new values before the category query fails.
+        project = self.root / 'checkout'
+        shutil.copytree(ROOT / 'src', project / 'src')
+        shutil.copytree(ROOT / 'sql', project / 'sql')
+        (project / 'sql/category_sales.sql').write_text('SELECT removed_column FROM products')
+        failure = self.run_cli(output, project=project, check=False)
+        self.assertNotEqual(failure.returncode, 0)
+        self.assertIn('removed_column', failure.stderr)
+        self.assertEqual({p.name for p in output.iterdir()}, set(before))
+        for name, contents in before.items():
+            self.assertTrue((output / name).read_bytes() == contents, f'{name} changed')
+
+    def test_interrupted_publication_leaves_no_success_manifest(self):
+        output = self.root / 'reports'
+        self.run_cli(output)
+        manifest = output / 'run_manifest.json'
+        blocked = output / 'category_sales.csv'
+        blocked.unlink()
+        blocked.mkdir()  # A file cannot replace a directory on either supported OS.
+        failure = self.run_cli(output, check=False)
+        self.assertNotEqual(failure.returncode, 0)
+        self.assertFalse(manifest.exists())
+
+        blocked.rmdir()
+        self.run_cli(output)
+        self.assertTrue(blocked.is_file())
+        self.assertTrue(manifest.is_file())
+
     def test_validate_only_preserves_previous_outputs(self):
         output = self.root / 'reports'
         command = [sys.executable, str(ROOT / 'src/commerce_pulse/pipeline.py'),
