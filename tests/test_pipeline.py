@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 import shutil
 import sqlite3
@@ -290,9 +291,11 @@ class PipelineTests(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
 
-        build_database(self.source, self.db)
         output = self.root / 'reports'
-        export_reports(self.db, output)
+        self.run_cli(output)
+        manifest = json.loads((output / 'run_manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['order_coverage']['orders_by_status'],
+                         {'delivered': 0, 'shipped': len(rows), 'cancelled': 0})
         for name in ('monthly_sales', 'category_sales', 'delivery_performance', 'monthly_customers'):
             with self.subTest(report=name):
                 with (output / f'{name}.csv').open(newline='') as handle:
@@ -383,6 +386,26 @@ class PipelineTests(unittest.TestCase):
              '--input', str(self.source), '--output', str(output)],
             capture_output=True, text=True, check=check,
         )
+
+    def test_manifest_covers_purchases_outside_the_delivered_sales_months(self):
+        with (self.source / 'orders.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerows([
+                ('O007', 'C001', 'cancelled', '2024-12-31', '2025-01-04', ''),
+                ('O008', 'C002', 'shipped', '2025-03-01', '2025-03-06', ''),
+            ])
+        with (self.source / 'order_items.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerows([('O007', 1, 'P001', 1, 100), ('O008', 1, 'P002', 1, 200)])
+
+        output = self.root / 'reports'
+        self.run_cli(output)
+        manifest = json.loads((output / 'run_manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['order_coverage'], {
+            'first_purchase_date': '2024-12-31',
+            'last_purchase_date': '2025-03-01',
+            'orders_by_status': {'delivered': 4, 'shipped': 2, 'cancelled': 2},
+        })
+        with (output / 'monthly_sales.csv').open(newline='') as handle:
+            self.assertEqual([row['month'] for row in csv.DictReader(handle)], ['2025-01', '2025-02'])
 
     def test_query_failure_preserves_the_entire_previous_run(self):
         output = self.root / 'reports'

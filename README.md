@@ -44,7 +44,7 @@ The pipeline creates these local files in `artifacts/`:
 | `repeat_customers.csv` | Repeat purchase rate across the observation window |
 | `monthly_customers.csv` | Distinct buyers per purchase month, split into first observed and returning |
 | `order_summary.csv` | One row per order, ready for Power BI |
-| `run_manifest.json` | UTC generation time, input location, row counts, and sample-data flag |
+| `run_manifest.json` | UTC generation time, input location, row counts, purchase dates, order status counts, and sample-data flag |
 
 To load your own data, prepare the four CSVs using the exact column contract
 in [the data dictionary](docs/data_dictionary.md). To check them before
@@ -87,8 +87,14 @@ Use your chosen output folder if you passed a different `--output` path.
 | `generated_at_utc` | When report generation finished, in UTC; this is not the source data's extraction date. |
 | `source` | The absolute input folder used for the run. |
 | `loaded_rows` | Validated row counts for each of the four source tables; compare these with your expected input counts. |
+| `order_coverage.first_purchase_date`, `order_coverage.last_purchase_date` | Earliest and latest observed purchase dates across all orders, including shipped and cancelled orders. |
+| `order_coverage.orders_by_status` | Order counts for delivered, shipped, and cancelled. An absent status has a count of zero. |
 | `reports` | Names of the generated CSV reports, without file extensions. |
 | `synthetic_sample` | Whether the input path matches the bundled sample folder. A copied sample can produce `false`; this flag does not verify real-world provenance. |
+
+The sample spans 1 January to 10 February 2025. Four of its six orders were
+delivered, so four contribute to the sales reports. These dates describe the
+purchases in the input; they do not establish that either month is complete.
 
 Run one pipeline process at a time. During publication it removes the old
 manifest, replaces the database and CSVs one file at a time, and publishes the

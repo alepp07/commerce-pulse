@@ -119,7 +119,23 @@ def build_database(folder, database):
         staging.unlink(missing_ok=True)
 
 
+def _order_coverage(connection):
+    first, last, delivered, shipped, cancelled = connection.execute('''
+        SELECT MIN(ordered_at), MAX(ordered_at),
+               COUNT(CASE WHEN status = 'delivered' THEN 1 END),
+               COUNT(CASE WHEN status = 'shipped' THEN 1 END),
+               COUNT(CASE WHEN status = 'cancelled' THEN 1 END)
+        FROM orders
+    ''').fetchone()
+    return {
+        'first_purchase_date': first,
+        'last_purchase_date': last,
+        'orders_by_status': {'delivered': delivered, 'shipped': shipped, 'cancelled': cancelled},
+    }
+
+
 def export_reports(database, output):
+    """Write the report CSVs and return the order coverage for the run manifest."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     # Reports must read an existing database, never create or modify one.
@@ -134,6 +150,7 @@ def export_reports(database, output):
                 writer = csv.writer(handle)
                 writer.writerow(column[0] for column in cursor.description)
                 writer.writerows(cursor)
+        return _order_coverage(connection)
     finally:
         connection.close()
 
@@ -146,12 +163,13 @@ def _publish_run(source, output):
         staging = Path(scratch)
         database = staging / 'commerce.sqlite'
         counts = build_database(source, database)
-        export_reports(database, staging)
+        coverage = export_reports(database, staging)
         manifest = {
             'generated_at_utc': datetime.now(timezone.utc).isoformat(),
             'source': str(source.resolve()),
             'synthetic_sample': source.resolve() == (ROOT / 'data/sample').resolve(),
             'loaded_rows': counts,
+            'order_coverage': coverage,
             'reports': reports,
         }
         marker = staging / 'run_manifest.json'
