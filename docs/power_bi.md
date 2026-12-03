@@ -7,7 +7,7 @@ sample CSVs first to verify the workflow; label the report **SYNTHETIC DEMO**.
 2. In Power BI Desktop, choose Get data → Text/CSV and import
    `artifacts/order_summary.csv`. Name the table `Orders`.
 3. Set ID, region, and status fields to Text; date fields to Date;
-   item_value_cents and is_late to Whole number; delivery_days to Decimal number.
+   item_value_cents, item_units, and is_late to Whole number; delivery_days to Decimal number.
 4. Add the following measures. Format Late Delivery Rate as Percentage.
 
 ```dax
@@ -22,6 +22,12 @@ DIVIDE(
 
 Average Order Value =
 DIVIDE([Delivered Merchandise Value], [Delivered Orders])
+
+Units per Order =
+DIVIDE(
+    CALCULATE(SUM(Orders[item_units]), Orders[status] = "delivered"),
+    [Delivered Orders]
+)
 
 Late Delivery Rate =
 DIVIDE(
@@ -89,17 +95,17 @@ different from a measured 0% late rate.
 
 ## Validate the sample dashboard
 
-Use the bundled synthetic data and clear all filters first. The four measures
+Use the bundled synthetic data and clear all filters first. The five measures
 above should produce these values:
 
-| Filter on Orders[ordered_at] | Delivered Orders | Delivered Merchandise Value | Average Order Value | Late Delivery Rate |
-|---|---:|---:|---:|---:|
-| All dates | 4 | 295.00 | 73.75 | 25% |
-| January 2025 | 2 | 180.00 | 90.00 | 50% |
-| February 2025 | 2 | 115.00 | 57.50 | 0% |
+| Filter on Orders[ordered_at] | Delivered Orders | Delivered Merchandise Value | Average Order Value | Units per Order | Late Delivery Rate |
+|---|---:|---:|---:|---:|---:|
+| All dates | 4 | 295.00 | 73.75 | 1.50 | 25% |
+| January 2025 | 2 | 180.00 | 90.00 | 2.00 | 50% |
+| February 2025 | 2 | 115.00 | 57.50 | 1.00 | 0% |
 
 Values use demo currency units. Apply the month filter to the `Orders` table
-to check that all four cards respond together. These expectations are fixture
+to check that the cards respond together. These expectations are fixture
 checks, not business findings.
 
 The imported `Orders` table should contain six rows, including the shipped

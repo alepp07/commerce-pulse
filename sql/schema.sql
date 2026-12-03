@@ -32,10 +32,12 @@ SELECT o.*, c.region, totals.item_value_cents,
        END AS is_late,
        CASE WHEN o.status = 'delivered' THEN
            julianday(o.delivered_at) - julianday(o.ordered_at)
-       END AS delivery_days
+       END AS delivery_days,
+       totals.item_units
 FROM orders o
 JOIN customers c USING (customer_id)
 JOIN (
-    SELECT order_id, SUM(quantity * unit_price_cents) AS item_value_cents
+    SELECT order_id, SUM(quantity * unit_price_cents) AS item_value_cents,
+           SUM(quantity) AS item_units
     FROM order_items GROUP BY order_id
 ) totals USING (order_id);

@@ -4,6 +4,7 @@
 |---|---|---|
 | Delivered merchandise value | Sum of quantity × unit price for delivered orders, divided by 100 | Excludes shipped/cancelled orders; not accounting revenue |
 | Average order value | Delivered merchandise value / delivered order count | Order grain, not item grain |
+| Units per order (basket size) | Sum of quantities on delivered orders / delivered order count | Includes free units; an order with multiple lines counts once |
 | Month-over-month growth | (Current value − previous value) / previous value × 100 | Null if prior calendar month is absent or value is zero |
 | Late delivery rate | Delivered orders with actual delivery date after estimated date / delivered orders × 100 | Delivery on the estimated date is on time |
 | Average delivery days | Mean calendar-day difference between purchase and actual delivery for delivered orders | Not working days |
@@ -26,16 +27,20 @@ portable without modification.
 
 ## Reading the sample monthly sales report
 
-| Purchase month | Delivered orders | Merchandise value | Average order value | Change in merchandise value |
-|---|---:|---:|---:|---:|
-| January 2025 | 2 | 180.00 | 90.00 | — |
-| February 2025 | 2 | 115.00 | 57.50 | −36.11% |
+| Purchase month | Delivered orders | Delivered units | Units per order | Merchandise value | Average order value | Change in merchandise value |
+|---|---:|---:|---:|---:|---:|---:|
+| January 2025 | 2 | 4 | 2.00 | 180.00 | 90.00 | — |
+| February 2025 | 2 | 2 | 1.00 | 115.00 | 57.50 | −36.11% |
 
 In the synthetic sample, delivered order count held steady while merchandise
-value fell by 65.00. The decline came from smaller orders on average:
-February's two delivered orders were worth 15.00 and 100.00. Its shipped
+value fell by 65.00. January's two orders contained three units and one unit;
+February's two deliveries contained one each, worth 15.00 and 100.00. Its shipped
 and cancelled orders do not enter either the count or the value. January's
 growth field is blank because the sample has no December comparison.
+
+To calculate basket size across several months, divide the sum of
+`delivered_units` by the sum of `delivered_orders`. Averaging the monthly
+`units_per_order` gives equal weight to months with different order counts.
 
 ## Missing months and zero-value months
 

@@ -35,6 +35,21 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(float(rows[0]['average_order_value']), 90)
         self.assertEqual(float(rows[1]['month_over_month_pct']), -36.11)
 
+    def test_basket_size_counts_free_units_and_uses_delivered_orders_as_denominator(self):
+        # A January purchase with three free units was delivered in February.
+        with (self.source / 'orders.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerow(
+                ('O007', 'C001', 'delivered', '2025-01-31', '2025-02-02', '2025-02-01')
+            )
+        with (self.source / 'order_items.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerow(('O007', 1, 'P003', 3, 0))
+
+        rows = self.report('monthly_sales')
+        self.assertEqual([
+            (r['month'], int(r['delivered_orders']), int(r['delivered_units']),
+             float(r['units_per_order']), float(r['merchandise_value'])) for r in rows
+        ], [('2025-01', 3, 7, 2.33, 180.0), ('2025-02', 2, 2, 1.0, 115.0)])
+
     def test_delivery_boundary_and_repeat_customers(self):
         rows = {r['region']: r for r in self.report('delivery_performance')}
         self.assertEqual(float(rows['Central']['late_delivery_pct']), 0)

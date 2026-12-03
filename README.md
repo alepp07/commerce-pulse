@@ -5,7 +5,7 @@
 CommercePulse turns order-level CSV data into validated tables and repeatable
 reports answering five questions:
 
-- How do delivered order value and average order value change each month?
+- How do monthly sales value, average order value, and units per order change?
 - Which product categories contribute the most merchandise value?
 - Where are late deliveries most common?
 - What share of purchasing customers place more than one delivered order?
@@ -38,7 +38,7 @@ The pipeline creates these local files in `artifacts/`:
 | File | Purpose |
 |---|---|
 | `commerce.sqlite` | Validated relational database and order-level view |
-| `monthly_sales.csv` | Delivered order count, value, average value, and monthly growth |
+| `monthly_sales.csv` | Delivered order count, merchandise value and growth, average order value, total units, and units per order |
 | `category_sales.csv` | Category value ranking and units sold |
 | `delivery_performance.csv` | Late delivery rate, average delivery time, and average days late among late deliveries by region |
 | `repeat_customers.csv` | Repeat purchase rate across the observation window |
