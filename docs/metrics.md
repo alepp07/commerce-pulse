@@ -41,6 +41,8 @@ growth field is blank because the sample has no December comparison.
 To calculate basket size across several months, divide the sum of
 `delivered_units` by the sum of `delivered_orders`. Averaging the monthly
 `units_per_order` gives equal weight to months with different order counts.
+The export rounds units per order to the nearest hundredth, rounding an exact
+halfway value up: 201 units across 200 delivered orders is 1.005, shown as 1.01.
 
 ## Missing months and zero-value months
 

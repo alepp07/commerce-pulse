@@ -111,12 +111,15 @@ python src/commerce_pulse/reconcile.py --input data/sample --report artifacts/mo
 ```
 
 Replace the paths if you used your own data or output folder. The checker
-reads `orders.csv` and `order_items.csv` directly, counts delivered orders by
-purchase month, and sums quantity × unit price in cents. It reads no SQLite
-tables and writes no files. The bundled sample should match across two months:
-four delivered orders and 295.00 in merchandise value.
+reads `orders.csv` and `order_items.csv` directly. For each purchase month it
+checks delivered order count, merchandise value, delivered units (including
+free items), and units per order. It reads no SQLite tables and writes no files.
+The bundled sample has four delivered orders, six units, and 295.00 in
+merchandise value across two months.
 
-Exit code `0` means every month's count and value matched. Code `1` lists
+Older exports without either basket column still get the order-count and value
+checks. If only one basket column is present, the checker rejects the
+incomplete report. Exit code `0` means every checked metric matched. Code `1` lists
 differences by month, including missing or unexpected months; `2` means a
 file could not be read or parsed (for example, a duplicate report month).
 This checks the normalized CSVs against the export; any upstream source

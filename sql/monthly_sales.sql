@@ -16,5 +16,10 @@ SELECT month, delivered_orders, merchandise_value, ROUND(average_order_value, 2)
        CASE WHEN previous_month = strftime('%Y-%m', date(month || '-01', '-1 month'))
             THEN ROUND(100.0 * (merchandise_value - previous_value) / NULLIF(previous_value, 0), 2)
        END AS month_over_month_pct,
-       delivered_units, ROUND(1.0 * delivered_units / delivered_orders, 2) AS units_per_order
+       delivered_units,
+       -- Split off whole units so only the remainder needs scaling before division.
+       -- Round half up in integer hundredths, then convert once for the CSV.
+       (100 * (delivered_units / delivered_orders)
+        + (100 * (delivered_units % delivered_orders) + delivered_orders / 2) / delivered_orders)
+       / 100.0 AS units_per_order
 FROM previous ORDER BY month;
