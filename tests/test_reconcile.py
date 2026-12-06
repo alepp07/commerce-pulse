@@ -40,6 +40,29 @@ class ReconciliationTests(unittest.TestCase):
         self.assertIn('Basket checks passed: 6 delivered units', result.stdout)
         self.assertEqual(self.report.read_bytes(), before)
 
+    def test_half_cent_average_order_value_rounds_up(self):
+        self.source = self.folder / 'input'
+        shutil.copytree(ROOT / 'data/sample', self.source)
+        # February's two delivered orders are now worth 1.00 and 1.01.
+        items = self.source / 'order_items.csv'
+        items.write_text(items.read_text()
+                         .replace('O003,1,P003,1,1500', 'O003,1,P003,1,100')
+                         .replace('O006,1,P001,1,10000', 'O006,1,P001,1,101'))
+        subprocess.run([sys.executable, str(SCRIPT / 'pipeline.py'), '--input', str(self.source),
+                        '--output', str(self.folder)], capture_output=True, check=True)
+        with self.report.open(newline='') as handle:
+            february = next(row for row in csv.DictReader(handle) if row['month'] == '2025-02')
+        self.assertEqual(february['average_order_value'], '1.01')
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_wrong_average_fails_even_when_order_count_and_value_match(self):
+        self.write_report(('2025-01', 2, 180, '89.99'), ('2025-02', 2, 115, '57.50'),
+                          extra_columns=('average_order_value',))
+        result = self.check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('2025-01 average_order_value: source=90.00, report=89.99', result.stderr)
+
     def test_unit_errors_fail_even_when_sales_value_and_total_units_match(self):
         self.write_report(('2025-01', 2, 180, 3, '2.00'), ('2025-02', 2, 115, 3, '1.50'),
                           extra_columns=('delivered_units', 'units_per_order'))

@@ -30,6 +30,10 @@ def columns(path, *fields):
         yield from selected_rows(path, csv.DictReader(handle, strict=True), fields)
 
 
+def per_order(total, count):
+    return (Decimal(total) / count).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
 def source_totals(folder):
     # Count orders separately from items so a multi-line basket is one order.
     months = {}
@@ -48,17 +52,17 @@ def source_totals(folder):
             month, qty = months[order_id], int(quantity)
             units[month] += qty
             cents[month] += qty * int(price)
-    return {
-        month: {
+    totals = {}
+    for month, count in counts.items():
+        value = Decimal(cents[month]).scaleb(-2)
+        totals[month] = {
             'delivered_orders': count,
-            'merchandise_value': Decimal(cents[month]).scaleb(-2),
+            'merchandise_value': value,
+            'average_order_value': per_order(value, count),
             'delivered_units': units[month],
-            'units_per_order': (Decimal(units[month]) / count).quantize(
-                Decimal('0.01'), rounding=ROUND_HALF_UP
-            ),
+            'units_per_order': per_order(units[month], count),
         }
-        for month, count in counts.items()
-    }
+    return totals
 
 
 def report_totals(path):
@@ -66,8 +70,11 @@ def report_totals(path):
     with path.open(encoding='utf-8-sig', newline='') as handle:
         reader = csv.DictReader(handle, strict=True)
         headers = reader.fieldnames or []
-        has_basket = any(field in headers for field in BASKET_FIELDS)
-        metrics = ('delivered_orders', 'merchandise_value') + (BASKET_FIELDS if has_basket else ())
+        metrics = ('delivered_orders', 'merchandise_value')
+        if 'average_order_value' in headers:
+            metrics += ('average_order_value',)
+        if any(field in headers for field in BASKET_FIELDS):
+            metrics += BASKET_FIELDS
         for month, *values in selected_rows(path, reader, ('month', *metrics), allow_empty=True):
             if month in totals:
                 raise ValueError(f'{path.name}: duplicate month {month}')
@@ -83,7 +90,7 @@ def report_totals(path):
                 except (ValueError, InvalidOperation) as exc:
                     raise ValueError(f'{path.name}: invalid {field} for {month}') from exc
                 totals[month][field] = number
-    return totals, has_basket
+    return totals, metrics
 
 
 def differences(source, report):
@@ -108,7 +115,7 @@ def main():
     args = parser.parse_args()
     try:
         source = source_totals(args.input)
-        report, has_basket = report_totals(args.report)
+        report, metrics = report_totals(args.report)
     except (OSError, ValueError, csv.Error) as exc:
         parser.exit(2, f'Cannot reconcile: {exc}\n')
     errors = list(differences(source, report))
@@ -118,11 +125,13 @@ def main():
     count = sum(row['delivered_orders'] for row in source.values())
     value = sum(row['merchandise_value'] for row in source.values())
     print(f'Matched {len(source)} months: {count} delivered orders, {value:.2f} merchandise value.')
-    if has_basket:
+    if 'average_order_value' not in metrics:
+        print('No average_order_value column in this report; average order value was not checked.')
+    if 'delivered_units' in metrics:
         units = sum(row['delivered_units'] for row in source.values())
         print(f'Basket checks passed: {units} delivered units; units per order matched by month.')
     else:
-        print('No basket columns in this report; only order counts and merchandise value were checked.')
+        print('No basket columns in this report; basket checks skipped.')
     return 0
 
 
