@@ -49,6 +49,13 @@ summary. Likewise, `repeat_customers.csv` is an observation-window summary.
 For the customer chart, import `monthly_customers.csv` and stack
 `first_observed_customers` and `returning_customers` by `month`. Their combined
 height gives the distinct buyer count for that month.
+
+Plot `previous_month_retention_pct` as a separate line by month on a 0–100
+scale. Show `retained_customers` and `previous_month_customers` in the tooltip.
+Retained buyers are already part of the returning group, so adding them to
+the stack would count them twice. In the sample, January is blank and
+February shows 100% (2 of 2 January buyers).
+
 Do not connect these summaries to the order table as if they contained order
 rows. Their values will not respond to order-level date or region slicers.
 Label them **full dataset** or keep them on separate pages. A later star model

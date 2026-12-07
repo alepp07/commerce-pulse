@@ -10,6 +10,7 @@
 | Average delivery days | Mean calendar-day difference between purchase and actual delivery for delivered orders | Not working days |
 | Average days late | Mean calendar days past the estimated date among late deliveries in a region | Blank if no deliveries were late |
 | Repeat customer rate | Customers with at least two delivered orders / customers with at least one × 100 | Observation-window metric, not cohort retention |
+| Previous-month retention | Buyers active in both months / buyers active in the previous calendar month × 100 | Blank without a previous month of delivered purchases |
 | Category units | Sum of item quantities for delivered orders | Not the number of order lines |
 
 Monthly grouping uses the purchase date. Historical totals can change when
@@ -172,3 +173,17 @@ In the synthetic sample, both January buyers are first observed; the same two
 buy in February, so both are returning. First observed does not mean newly
 acquired: a buyer may have purchased before the input history starts. Do not
 sum monthly buyer counts to get distinct buyers across several months.
+
+## Retention from the previous calendar month
+
+In `monthly_customers.csv`, `previous_month_customers` counts distinct buyers
+with a delivered purchase in the previous calendar month. Of those buyers,
+`retained_customers` counts how many bought again in the current month.
+`previous_month_retention_pct` divides the second count by the first and
+multiplies by 100. Three December buyers and one who buys again in January
+give January retention of 33.33%, even if that buyer places several orders.
+
+A buyer who skips January and comes back in February is returning but does
+not count toward February retention. If both months have buyers but none
+overlap, the rate is 0%. If the prior month is absent, all three comparison
+fields are blank. A partial current month can understate retention.

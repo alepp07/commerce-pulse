@@ -9,7 +9,7 @@ reports answering five questions:
 - Which product categories contribute the most merchandise value?
 - Where are late deliveries most common?
 - What share of purchasing customers place more than one delivered order?
-- How many buyers each month are first seen in the data, and how many are returning?
+- How many buyers are new to the data, and what share of last month's buyers came back?
 
 ## Current status
 
@@ -42,7 +42,7 @@ The pipeline creates these local files in `artifacts/`:
 | `category_sales.csv` | Category value ranking and units sold |
 | `delivery_performance.csv` | Late delivery rate, average delivery time, and average days late among late deliveries by region |
 | `repeat_customers.csv` | Repeat purchase rate across the observation window |
-| `monthly_customers.csv` | Distinct buyers per purchase month, split into first observed and returning |
+| `monthly_customers.csv` | First observed and returning buyers, plus the count and percentage of last month's buyers who came back |
 | `order_summary.csv` | One row per order, ready for Power BI |
 | `run_manifest.json` | UTC generation time, input location, row counts, purchase dates, order status counts, and sample-data flag |
 
@@ -174,6 +174,7 @@ The fixture produces these **test expectations**, not business findings:
 | January delivered merchandise value | 180.00 demo currency units |
 | February delivered merchandise value | 115.00 demo currency units |
 | January average delivered order value | 90.00 demo currency units |
+| February retention of January buyers | 100% (2 of 2 buyers) |
 | North region late delivery rate | 50% (1 of 2 delivered orders) |
 
 Start a dashboard with [the Power BI guide](docs/power_bi.md). It includes

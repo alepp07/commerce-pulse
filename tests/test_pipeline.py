@@ -101,6 +101,35 @@ class PipelineTests(unittest.TestCase):
             (r['month'], int(r['purchasing_customers']), int(r['first_observed_customers']),
              int(r['returning_customers'])) for r in rows
         ], [('2025-01', 2, 2, 0), ('2025-02', 2, 0, 2), ('2025-04', 2, 1, 1)])
+        # C001 is returning in April, but March has no buyers to compare with.
+        self.assertEqual([
+            (r['previous_month_customers'], r['retained_customers'],
+             r['previous_month_retention_pct']) for r in rows
+        ], [('', '', ''), ('2', '2', '100.0'), ('', '', '')])
+
+    def test_retention_counts_distinct_prior_month_buyers_across_year_end(self):
+        # December has three buyers. January has two deliveries to C001 alone.
+        path = self.source / 'orders.csv'
+        path.write_text(path.read_text().replace('2025-01', '2024-12')
+                                        .replace('2025-02', '2025-01')
+                                        .replace('O006,C002', 'O006,C001'))
+        with path.open('a', newline='') as handle:
+            csv.writer(handle).writerows([
+                ('O007', 'C003', 'delivered', '2024-12-28', '2025-01-02', '2025-01-01'),
+                ('O008', 'C002', 'delivered', '2025-02-01', '2025-02-04', '2025-02-03'),
+            ])
+        with (self.source / 'order_items.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerows([('O007', 1, 'P001', 1, 100), ('O008', 1, 'P001', 1, 100)])
+
+        _, january, february = self.report('monthly_customers')
+        self.assertEqual(january['previous_month_customers'], '3')
+        self.assertEqual(january['retained_customers'], '1')
+        self.assertEqual(float(january['previous_month_retention_pct']), 33.33)
+        # C002 bought in December but skipped January: a return, not a retention.
+        self.assertEqual(february['returning_customers'], '1')
+        self.assertEqual(february['previous_month_customers'], '1')
+        self.assertEqual(february['retained_customers'], '0')
+        self.assertEqual(float(february['previous_month_retention_pct']), 0)
 
     def test_category_totals_and_units_match_delivered_sales(self):
         rows = self.report('category_sales')
