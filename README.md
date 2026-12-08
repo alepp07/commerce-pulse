@@ -129,6 +129,12 @@ mapping still needs its own checks.
 
 ## Troubleshooting imports
 
+For duplicate keys and missing references, look for the input record below
+the SQLite error. For example, `Input record: order_items.csv:4` points to
+the item ending on line 4. Check its order and product IDs against
+`orders.csv` and `products.csv` if the error mentions a foreign key.
+Line numbers include the header, blank lines, and newlines inside quoted fields.
+
 | Error or symptom | What to check |
 |---|---|
 | `FileNotFoundError` for an input CSV | The input folder must contain `customers.csv`, `products.csv`, `orders.csv`, and `order_items.csv`. Relative `--input` paths are resolved from your current terminal directory. |

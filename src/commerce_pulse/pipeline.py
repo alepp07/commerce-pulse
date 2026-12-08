@@ -3,7 +3,7 @@ import argparse
 import csv
 import json
 import os
-from contextlib import closing
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 import sqlite3
@@ -22,66 +22,81 @@ REPORTS = [
 ]
 
 
-def iter_rows(folder, table):
-    """Yield validated records as SQLite requests them."""
-    with (folder / f'{table}.csv').open(encoding='utf-8-sig', newline='') as handle:
-        # Reject broken quoting instead of silently changing field contents.
+@contextmanager
+def _open_rows(folder, table):
+    path = folder / f'{table}.csv'
+    with path.open(encoding='utf-8-sig', newline='') as handle:
         reader = csv.DictReader(handle, strict=True)
-        if reader.fieldnames != COLUMNS[table]:
-            raise ValueError(f'{table}: expected columns {COLUMNS[table]}')
-        for row in reader:
-            # Physical ending line of the record, including blanks and quoted newlines.
-            line = reader.line_num
-            if None in row or any(v is None for v in row.values()):
-                raise ValueError(f'{table}:{line}: malformed CSV row')
-            row = {key: value.strip() for key, value in row.items()}
-            missing_fields = [
-                key for key, value in row.items()
-                if key != 'delivered_at' and not value
-            ]
-            if missing_fields:
+        try:
+            yield _validated_rows(reader, table)
+        except sqlite3.IntegrityError as exc:
+            # executemany consumes one record at a time, so this is the failed row.
+            exc.add_note(f'Input record: {path.name}:{reader.line_num}')
+            raise
+
+
+def iter_rows(folder, table):
+    """Yield validated records from a single input CSV."""
+    with _open_rows(folder, table) as rows:
+        yield from rows
+
+
+def _validated_rows(reader, table):
+    if reader.fieldnames != COLUMNS[table]:
+        raise ValueError(f'{table}: expected columns {COLUMNS[table]}')
+    for row in reader:
+        # Physical ending line of the record, including blanks and quoted newlines.
+        line = reader.line_num
+        if None in row or any(v is None for v in row.values()):
+            raise ValueError(f'{table}:{line}: malformed CSV row')
+        row = {key: value.strip() for key, value in row.items()}
+        missing_fields = [
+            key for key, value in row.items()
+            if key != 'delivered_at' and not value
+        ]
+        if missing_fields:
+            raise ValueError(
+                f'{table}:{line}: missing required value in {", ".join(missing_fields)}'
+            )
+        if table == 'orders':
+            if row['status'] not in ('delivered', 'shipped', 'cancelled'):
                 raise ValueError(
-                    f'{table}:{line}: missing required value in {", ".join(missing_fields)}'
+                    f'{table}:{line}: status must be delivered, shipped, or cancelled'
                 )
-            if table == 'orders':
-                if row['status'] not in ('delivered', 'shipped', 'cancelled'):
-                    raise ValueError(
-                        f'{table}:{line}: status must be delivered, shipped, or cancelled'
-                    )
-                dates = {}
-                for key in ('ordered_at', 'estimated_delivery_at', 'delivered_at'):
-                    if row[key]:
-                        try:
-                            parsed = date.fromisoformat(row[key])
-                        except ValueError as exc:
-                            raise ValueError(
-                                f'{table}:{line}: {key} must be a valid YYYY-MM-DD date'
-                            ) from exc
-                        if parsed.isoformat() != row[key]:
-                            raise ValueError(f'{table}:{line}: use YYYY-MM-DD dates')
-                        dates[key] = parsed
-                if dates['estimated_delivery_at'] < dates['ordered_at']:
-                    raise ValueError(f'{table}:{line}: estimate precedes purchase')
-                if (row['status'] == 'delivered') != bool(row['delivered_at']):
-                    raise ValueError(f'{table}:{line}: status and delivery date disagree')
-                if row['delivered_at'] and dates['delivered_at'] < dates['ordered_at']:
-                    raise ValueError(f'{table}:{line}: delivery precedes purchase')
-                row['delivered_at'] = row['delivered_at'] or None
-            if table == 'order_items':
-                for key in ('item_id', 'quantity', 'unit_price_cents'):
+            dates = {}
+            for key in ('ordered_at', 'estimated_delivery_at', 'delivered_at'):
+                if row[key]:
                     try:
-                        row[key] = int(row[key])
+                        parsed = date.fromisoformat(row[key])
                     except ValueError as exc:
                         raise ValueError(
-                            f'{table}:{line}: {key} must be an integer'
+                            f'{table}:{line}: {key} must be a valid YYYY-MM-DD date'
                         ) from exc
-                    minimum = 0 if key == 'unit_price_cents' else 1
-                    if row[key] < minimum:
-                        requirement = 'nonnegative' if minimum == 0 else 'positive'
-                        raise ValueError(
-                            f'{table}:{line}: {key} must be a {requirement} integer'
-                        )
-            yield tuple(row[key] for key in COLUMNS[table])
+                    if parsed.isoformat() != row[key]:
+                        raise ValueError(f'{table}:{line}: use YYYY-MM-DD dates')
+                    dates[key] = parsed
+            if dates['estimated_delivery_at'] < dates['ordered_at']:
+                raise ValueError(f'{table}:{line}: estimate precedes purchase')
+            if (row['status'] == 'delivered') != bool(row['delivered_at']):
+                raise ValueError(f'{table}:{line}: status and delivery date disagree')
+            if row['delivered_at'] and dates['delivered_at'] < dates['ordered_at']:
+                raise ValueError(f'{table}:{line}: delivery precedes purchase')
+            row['delivered_at'] = row['delivered_at'] or None
+        if table == 'order_items':
+            for key in ('item_id', 'quantity', 'unit_price_cents'):
+                try:
+                    row[key] = int(row[key])
+                except ValueError as exc:
+                    raise ValueError(
+                        f'{table}:{line}: {key} must be an integer'
+                    ) from exc
+                minimum = 0 if key == 'unit_price_cents' else 1
+                if row[key] < minimum:
+                    requirement = 'nonnegative' if minimum == 0 else 'positive'
+                    raise ValueError(
+                        f'{table}:{line}: {key} must be a {requirement} integer'
+                    )
+        yield tuple(row[key] for key in COLUMNS[table])
 
 
 def build_database(folder, database):
@@ -98,7 +113,7 @@ def build_database(folder, database):
         counts = {}
         with connection:
             for table, columns in COLUMNS.items():
-                with closing(iter_rows(folder, table)) as rows:
+                with _open_rows(folder, table) as rows:
                     cursor = connection.executemany(
                         f"INSERT INTO {table} VALUES ({','.join('?' for _ in columns)})", rows
                     )

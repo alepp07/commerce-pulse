@@ -219,6 +219,19 @@ class PipelineTests(unittest.TestCase):
             build_database(self.source, self.db)
         self.assertEqual(original, self.db.read_bytes())
 
+    def test_duplicate_reports_physical_end_line_after_blank_and_multiline_records(self):
+        path = self.source / 'products.csv'
+        path.write_text('product_id,category\nP001,Books\n\nP001,"Home\nOffice"\n',
+                        encoding='utf-8')
+        result = subprocess.run(
+            [sys.executable, str(ROOT / 'src/commerce_pulse/pipeline.py'),
+             '--input', str(self.source), '--validate-only'],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('UNIQUE constraint failed: products.product_id', result.stderr)
+        self.assertIn('products.csv:5', result.stderr)
+
     def test_malformed_csv_quoting_preserves_existing_database(self):
         build_database(self.source, self.db)
         original = self.db.read_bytes()
@@ -267,9 +280,11 @@ class PipelineTests(unittest.TestCase):
 
     def test_orphan_product_rejected(self):
         path = self.source / 'order_items.csv'
-        path.write_text(path.read_text().replace('P001', 'UNKNOWN'))
-        with self.assertRaises(sqlite3.IntegrityError):
+        path.write_text(path.read_text().replace('O002,1,P002', 'O002,1,UNKNOWN'))
+        with self.assertRaises(sqlite3.IntegrityError) as caught:
             build_database(self.source, self.db)
+        self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY)
+        self.assertIn('order_items.csv:4', '\n'.join(getattr(caught.exception, '__notes__', [])))
 
     def test_invalid_delivery_rejected(self):
         path = self.source / 'orders.csv'
