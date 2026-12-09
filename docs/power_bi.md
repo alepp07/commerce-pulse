@@ -56,6 +56,11 @@ Retained buyers are already part of the returning group, so adding them to
 the stack would count them twice. In the sample, January is blank and
 February shows 100% (2 of 2 January buyers).
 
+For a monthly status chart, stack the delivered, shipped, and cancelled
+order counts from `monthly_order_status.csv`. Put `total_orders` in the
+tooltip. In the sample, February's bar should total four even though the
+sales report counts only two delivered orders.
+
 Do not connect these summaries to the order table as if they contained order
 rows. Their values will not respond to order-level date or region slicers.
 Label them **full dataset** or keep them on separate pages. A later star model

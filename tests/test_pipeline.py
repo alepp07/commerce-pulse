@@ -35,6 +35,32 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(float(rows[0]['average_order_value']), 90)
         self.assertEqual(float(rows[1]['month_over_month_pct']), -36.11)
 
+    def test_monthly_order_status_includes_months_without_deliveries(self):
+        # April has purchases but no deliveries; March has no purchases at all.
+        orders = [('O007', 'cancelled'), ('O008', 'shipped'), ('O009', 'shipped')]
+        with (self.source / 'orders.csv').open('a', newline='') as handle:
+            csv.writer(handle).writerows(
+                (order, 'C001', status, '2025-04-30', '2025-05-04', '')
+                for order, status in orders
+            )
+        with (self.source / 'order_items.csv').open('a', newline='') as handle:
+            writer = csv.writer(handle)
+            writer.writerows((order, 1, 'P001', 1, 100) for order, _ in orders)
+            writer.writerow(('O007', 2, 'P002', 3, 100))  # Still one cancelled order.
+
+        output = self.root / 'reports'
+        self.run_cli(output)
+        manifest = json.loads((output / 'run_manifest.json').read_text())
+        self.assertIn('monthly_order_status', manifest['reports'])
+        with (output / 'monthly_order_status.csv').open(newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual([
+            (r['month'], int(r['total_orders']), int(r['delivered_orders']),
+             int(r['shipped_orders']), int(r['cancelled_orders']), float(r['cancellation_pct']))
+            for r in rows
+        ], [('2025-01', 2, 2, 0, 0, 0.0), ('2025-02', 4, 2, 1, 1, 25.0),
+            ('2025-04', 3, 0, 2, 1, 33.33)])
+
     def test_basket_size_counts_free_units_and_uses_delivered_orders_as_denominator(self):
         # A January purchase with three free units was delivered in February.
         with (self.source / 'orders.csv').open('a', newline='') as handle:
@@ -420,7 +446,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(
             {path.name for path in output.glob('*.csv')},
             {'monthly_sales.csv', 'category_sales.csv', 'delivery_performance.csv',
-             'repeat_customers.csv', 'monthly_customers.csv', 'order_summary.csv'},
+             'repeat_customers.csv', 'monthly_customers.csv', 'monthly_order_status.csv',
+             'order_summary.csv'},
         )
 
     def test_cli_rejects_output_that_resolves_to_input_folder(self):

@@ -3,9 +3,10 @@
 **E-commerce sales and delivery analytics with Python and SQL.**
 
 CommercePulse turns order-level CSV data into validated tables and repeatable
-reports answering five questions:
+reports answering six questions:
 
 - How do monthly sales value, average order value, and units per order change?
+- Of the orders placed each month, how many are delivered, shipped, or cancelled?
 - Which product categories contribute the most merchandise value?
 - Where are late deliveries most common?
 - What share of purchasing customers place more than one delivered order?
@@ -13,7 +14,7 @@ reports answering five questions:
 
 ## Current status
 
-Working foundation: a dependency-free Python loader, SQLite database, five SQL
+Working foundation: a dependency-free Python loader, SQLite database, six SQL
 analyses, CSV exports for Power BI, and automated tests. The included 20-row
 fixture is **synthetic demonstration data**, not evidence about a real business.
 A real-data adapter, PostgreSQL deployment, and a finished Power BI dashboard
@@ -39,6 +40,7 @@ The pipeline creates these local files in `artifacts/`:
 |---|---|
 | `commerce.sqlite` | Validated relational database and order-level view |
 | `monthly_sales.csv` | Delivered order count, merchandise value and growth, average order value, total units, and units per order |
+| `monthly_order_status.csv` | All orders by purchase month, with counts for each status and the percentage cancelled |
 | `category_sales.csv` | Category value ranking and units sold |
 | `delivery_performance.csv` | Late delivery rate, average delivery time, and average days late among late deliveries by region |
 | `repeat_customers.csv` | Repeat purchase rate across the observation window |
@@ -179,6 +181,7 @@ The fixture produces these **test expectations**, not business findings:
 |---|---:|
 | January delivered merchandise value | 180.00 demo currency units |
 | February delivered merchandise value | 115.00 demo currency units |
+| February cancellation rate | 25% (1 of 4 orders placed) |
 | January average delivered order value | 90.00 demo currency units |
 | February retention of January buyers | 100% (2 of 2 buyers) |
 | North region late delivery rate | 50% (1 of 2 delivered orders) |

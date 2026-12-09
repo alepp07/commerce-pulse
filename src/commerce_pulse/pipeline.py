@@ -18,7 +18,7 @@ COLUMNS = {
 }
 REPORTS = [
     'monthly_sales', 'category_sales', 'delivery_performance',
-    'repeat_customers', 'monthly_customers',
+    'repeat_customers', 'monthly_customers', 'monthly_order_status',
 ]
 
 

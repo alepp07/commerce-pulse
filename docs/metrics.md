@@ -6,6 +6,7 @@
 | Average order value | Delivered merchandise value / delivered order count | Order grain, not item grain |
 | Units per order (basket size) | Sum of quantities on delivered orders / delivered order count | Includes free units; an order with multiple lines counts once |
 | Month-over-month growth | (Current value − previous value) / previous value × 100 | Null if prior calendar month is absent or value is zero |
+| Cancellation rate | Cancelled orders / all orders placed in the month × 100 | Uses the status recorded in the input; shipped orders are included in the denominator |
 | Late delivery rate | Delivered orders with actual delivery date after estimated date / delivered orders × 100 | Delivery on the estimated date is on time |
 | Average delivery days | Mean calendar-day difference between purchase and actual delivery for delivered orders | Not working days |
 | Average days late | Mean calendar days past the estimated date among late deliveries in a region | Blank if no deliveries were late |
@@ -51,10 +52,17 @@ instead of the actual 2.01.
 
 ## Missing months and zero-value months
 
-The monthly report emits a row only when a purchase month contains at least
+The monthly sales report emits a row only when a purchase month contains at least
 one delivered order. A month containing only shipped or cancelled orders is
 absent. A month with delivered orders whose items are all free appears with
 zero merchandise value and zero average order value.
+
+`monthly_order_status.csv` includes every month with at least one purchase,
+even if none were delivered. In the synthetic February sample, two of four
+orders were delivered, one was shipped, and one was cancelled, giving a
+cancellation rate of 25%. This groups cancellations by **purchase date**;
+the input contains no cancellation timestamp. For a rate across several
+months, divide total cancelled orders by total orders across those months.
 
 The growth calculation compares consecutive calendar months only:
 
